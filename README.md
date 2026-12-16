@@ -8,6 +8,7 @@ A tool that will answer plain-English questions about a codebase, using a graph 
 
 ## Table of contents
 
+- [Problem and solution](#problem-and-solution)
 - [What it does](#what-it-does)
 - [How it will work](#how-it-will-work)
 - [Project structure](#project-structure)
@@ -15,6 +16,19 @@ A tool that will answer plain-English questions about a codebase, using a graph 
 - [Design decisions](#design-decisions)
 - [Known limitations](#known-limitations)
 - [Roadmap](#roadmap)
+
+---
+
+## Problem and solution
+
+**The problem.** Understanding an unfamiliar codebase is slow. Logic is spread across many files, and before changing a function, developers have to find everything that depends on it. Text search finds names, but doesn't show how the pieces connect.
+
+**The solution.** Codependency will turn a repository into an interactive visual graph that shows developers how their code is connected. With it, you will be able to:
+
+- **See the structure:** files, classes and functions, and the links between them.
+- **Trace dependencies:** click a function to see what calls it and what it calls.
+- **Check the impact:** highlight code that may be affected before you change something.
+- **Ask questions:** get plain-English answers that cite files and line numbers.
 
 ---
 
@@ -47,8 +61,9 @@ Only fetching and listing files is built so far.
 
 ```
 Codependency/
-├── git.py        GitHub link parsing, API calls, Python file filter
-└── .gitignore    keeps .env, caches and the virtual environment out of Git
+├── github_client.py   GitHub link parsing, API calls, Python file filter
+├── README.md          this file
+└── .gitignore         keeps .env, caches and the virtual environment out of Git
 ```
 
 ---
@@ -63,10 +78,10 @@ cd Codependency
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install httpx python-dotenv
-python git.py
+python github_client.py
 ```
 
-To try another repository, change `repo_url` in `git.py`.
+To try another repository, change `repo_url` in `github_client.py`.
 
 **GitHub token (optional):** public repositories work without one, but a token raises the rate limit. Put it in a `.env` file and never commit it:
 
@@ -90,7 +105,7 @@ GITHUB_TOKEN=your_token_here
 
 - **Large repositories** can return an incomplete file list, and this is not checked yet.
 - **The repository link is hard-coded.**
-- **Importing `git.py` runs the example,** as there is no main guard yet.
+- **Importing `github_client.py` runs the example,** as there is no main guard yet.
 
 ---
 
@@ -103,4 +118,5 @@ GITHUB_TOKEN=your_token_here
 - [ ] Extract functions and classes
 - [ ] Build the code graph
 - [ ] Retrieval and LLM answers
+- [ ] Interactive visual graph
 - [ ] Web interface
