@@ -1,5 +1,6 @@
 """Fetch repository details and Python source files from GitHub."""
-
+import io
+import zipfile
 import os
 from urllib.parse import quote, urlparse
 
@@ -69,18 +70,26 @@ def get_file_content(repo, path):
     return response.text
 
 def get_source_files(repo):
-    source_files = []
+    url = f"{API_URL}/{repo['full_name']}/zipball/{quote(repo['default_branch'], safe='')}"
 
-    for path in get_python_files(get_repo_files(repo)):
-        code = get_file_content(repo, path)
-        if code.strip():
-            source_files.append({"path": path, "content": code})
+    print("Downloading repository...")
+    response = httpx.get(url, headers=get_headers(), follow_redirects=True)
+    response.raise_for_status()
+
+    source_files = []
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        
+        for name in archive.namelist():
+            if name.lower().endswith(".py"):
+                code = archive.read(name).decode("utf-8-sig", errors="replace")
+                if code.strip():
+                    path = name.split("/", 1)[1]
+                    source_files.append({"path": path, "content": code})
 
     return source_files
 
-
 def main():
-    repo = get_repo_info("https://github.com/nawalali26/ThreatLens.git")
+    repo = get_repo_info("https://github.com/Textualize/rich")
     source_files = get_source_files(repo)
 
     print("Python files with code:", len(source_files))
