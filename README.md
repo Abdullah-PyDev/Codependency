@@ -2,7 +2,7 @@
 
 A tool that will answer plain-English questions about a codebase, using a graph of how its code is connected. Because your files are a bit too attached to each other.
 
-> **Project status:** early development. It can fetch a GitHub repository's details and list its Python files. See [Roadmap](#roadmap) for what is left.
+> **Project status:** early development. It can fetch a GitHub repository's details and list and read its Python files. See [Roadmap](#roadmap) for what is left.
 
 ---
 
@@ -38,6 +38,7 @@ A tool that will answer plain-English questions about a codebase, using a graph 
 - **Rejects links** that are not GitHub repository links.
 - **Fetches repository details:** name, owner and default branch.
 - **Lists the Python files** without cloning the repository.
+- **Reads file contents** straight from GitHub.
 
 ---
 
@@ -53,7 +54,7 @@ flowchart LR
     E --> F[LLM answer with file and line]
 ```
 
-Only fetching and listing files is built so far.
+Only fetching, listing and reading files is built so far.
 
 ---
 
@@ -103,9 +104,8 @@ GITHUB_TOKEN=your_token_here
 
 ## Known limitations
 
-- **Large repositories** can return an incomplete file list, and this is not checked yet.
-- **The repository link is hard-coded.**
-- **Importing `github_client.py` runs the example,** as there is no main guard yet.
+- **Very large repositories** are rejected, because GitHub returns an incomplete file list.
+- **The repository link is hard-coded.** It will be updated soon!
 
 ---
 
@@ -114,7 +114,7 @@ GITHUB_TOKEN=your_token_here
 - [x] Parse GitHub links
 - [x] Fetch repository details
 - [x] List Python files
-- [ ] Read file contents
+- [x] Read file contents
 - [ ] Extract functions and classes
 - [ ] Build the code graph
 - [ ] Retrieval and LLM answers
