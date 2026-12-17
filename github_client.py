@@ -1,83 +1,90 @@
+"""Fetch repository details and Python source files from GitHub."""
+
+import os
+from urllib.parse import quote, urlparse
 
 import httpx
-import os
 from dotenv import load_dotenv
-from urllib.parse import urlparse
 
 load_dotenv()
 
-def get_headers():
-    headers = {"Accept": "application/vnd.github+json"}
+API_URL = "https://api.github.com/repos"
+
+
+def get_headers(accept="application/vnd.github+json"):
     token = os.getenv("GITHUB_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
+    if not token:
+        raise ValueError("GitHub token not found in .env")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": accept
+    }
     return headers
+
+
 def parse_github_url(repo_url):
-
     parsed = urlparse(repo_url)
-
     if parsed.hostname != "github.com":
         raise ValueError("Not a GitHub repository URL")
 
     parts = parsed.path.strip("/").split("/")
-
     if len(parts) != 2:
         raise ValueError("Invalid GitHub repository URL")
 
-    owner = parts[0]
-    repo_name = parts[1].removesuffix(".git")
-
-    return owner, repo_name
+    owner, repo_name = parts
+    return owner, repo_name.removesuffix(".git")
 
 
 def get_repo_info(repo_url):
-
     owner, repo_name = parse_github_url(repo_url)
-
-    url = f"https://api.github.com/repos/{owner}/{repo_name}"
-
-    response = httpx.get(url, headers=get_headers())
+    response = httpx.get(f"{API_URL}/{owner}/{repo_name}", headers=get_headers())
     response.raise_for_status()
-
     return response.json()
 
 
 def get_repo_files(repo):
-
-    owner = repo["owner"]["login"]
-    name = repo["name"]
-    branch = repo["default_branch"]
-
-    url = f"https://api.github.com/repos/{owner}/{name}/git/trees/{branch}?recursive=1"
-
-    response = httpx.get(url, headers=get_headers())
+    url = f"{API_URL}/{repo['full_name']}/git/trees/{quote(repo['default_branch'], safe='')}"
+    response = httpx.get(url, headers=get_headers(), params={"recursive": 1})
     response.raise_for_status()
 
     data = response.json()
+    if data["truncated"]:
+        raise ValueError("Repository too large: file list is incomplete")
 
-    files = []
+    return [item["path"] for item in data["tree"] if item["type"] == "blob"]
 
-    for item in data["tree"]:
-
-        if item["type"] == "blob":
-            files.append(item["path"])
-
-    return files
 
 def get_python_files(files):
     return [file for file in files if file.lower().endswith(".py")]
 
-repo_url = "https://github.com/nawalali26/ThreatLens.git"
 
-repo = get_repo_info(repo_url)
+def get_file_content(repo, path):
+    url = f"{API_URL}/{repo['full_name']}/contents/{quote(path)}"
+    response = httpx.get(
+        url,
+        headers=get_headers("application/vnd.github.raw+json"),
+        params={"ref": repo["default_branch"]},
+    )
+    response.raise_for_status()
+    return response.text
 
-print("Repository:", repo["name"])
-print("Owner:", repo["owner"]["login"])
-print("Default Branch:", repo["default_branch"])
 
-files = get_repo_files(repo)
+def main():
+    repo = get_repo_info("https://github.com/nawalali26/ThreatLens.git")
+    print("Repository:", repo["name"])
+    print("Owner:", repo["owner"]["login"])
+    print("Default Branch:", repo["default_branch"])
 
-print("Total Files:", len(files))
-py_files = get_python_files(files)
-for file in py_files:
-    print(file)
+    py_files = get_python_files(get_repo_files(repo))
+    print("Python Files:", len(py_files))
+
+    for path in py_files:
+        code = get_file_content(repo, path)
+        if code.strip():
+            print(f"\n----- {path} -----")
+            print(code)
+            break
+
+
+if __name__ == "__main__":
+    main()
