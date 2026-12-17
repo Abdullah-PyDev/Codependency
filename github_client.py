@@ -68,23 +68,24 @@ def get_file_content(repo, path):
     response.raise_for_status()
     return response.text
 
+def get_source_files(repo):
+    source_files = []
+
+    for path in get_python_files(get_repo_files(repo)):
+        code = get_file_content(repo, path)
+        if code.strip():
+            source_files.append({"path": path, "content": code})
+
+    return source_files
+
 
 def main():
     repo = get_repo_info("https://github.com/nawalali26/ThreatLens.git")
-    print("Repository:", repo["name"])
-    print("Owner:", repo["owner"]["login"])
-    print("Default Branch:", repo["default_branch"])
+    source_files = get_source_files(repo)
 
-    py_files = get_python_files(get_repo_files(repo))
-    print("Python Files:", len(py_files))
-
-    for path in py_files:
-        code = get_file_content(repo, path)
-        if code.strip():
-            print(f"\n----- {path} -----")
-            print(code)
-            break
-
+    print("Python files with code:", len(source_files))
+    for file in source_files:
+        print(file["path"], len(file["content"]), "characters")
 
 if __name__ == "__main__":
     main()
