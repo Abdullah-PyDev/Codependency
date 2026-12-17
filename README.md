@@ -2,7 +2,7 @@
 
 A tool that will answer plain-English questions about a codebase, using a graph of how its code is connected. Because your files are a bit too attached to each other.
 
-> **Project status:** early development. It can fetch a GitHub repository's details and list and read its Python files. See [Roadmap](#roadmap) for what is left.
+> **Project status:** early development. It can fetch a GitHub repository's details and read its Python files and extract their functions, classes and calls. See [Roadmap](#roadmap) for what is left.
 
 ---
 
@@ -38,7 +38,8 @@ A tool that will answer plain-English questions about a codebase, using a graph 
 - **Rejects links** that are not GitHub repository links.
 - **Fetches repository details:** name, owner and default branch.
 - **Lists the Python files** without cloning the repository.
-- **Reads file contents** straight from GitHub.
+- **Reads all Python files** from a single ZIP download, held in memory.
+- **Extracts functions and classes,** with their file, line number and calls.
 
 ---
 
@@ -54,7 +55,7 @@ flowchart LR
     E --> F[LLM answer with file and line]
 ```
 
-Only fetching, listing and reading files is built so far.
+Fetching and parsing are built so far.
 
 ---
 
@@ -62,7 +63,8 @@ Only fetching, listing and reading files is built so far.
 
 ```
 Codependency/
-├── github_client.py   GitHub link parsing, API calls, Python file filter
+├── github_client.py   GitHub link parsing, API calls, source file download
+├── parser.py          extracts functions, classes and calls
 ├── README.md          this file
 └── .gitignore         keeps .env, caches and the virtual environment out of Git
 ```
@@ -79,12 +81,12 @@ cd Codependency
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install httpx python-dotenv
-python github_client.py
+python parser.py
 ```
 
-To try another repository, change `repo_url` in `github_client.py`.
+To try another repository, change the link in `main()` in `parser.py`.
 
-**GitHub token (optional):** public repositories work without one, but a token raises the rate limit. Put it in a `.env` file and never commit it:
+**GitHub token (required):** used to authenticate API requests and allow a higher rate limit. Put it in a `.env` file and never commit it:
 
 ```
 GITHUB_TOKEN=your_token_here
@@ -97,14 +99,15 @@ GITHUB_TOKEN=your_token_here
 | Topic | Decision |
 |---|---|
 | First language | Python only; others later |
-| Getting files | GitHub REST API, no local clone |
-| Token | Read from `.env`, optional |
+| Getting files | ZIP download read in memory, because one request per file was too slow |
+| Token | Read from `.env`, required |
 
 ---
 
 ## Known limitations
 
-- **Very large repositories** are rejected, because GitHub returns an incomplete file list.
+- **Very large repositories** may use a lot of memory, as the whole ZIP is loaded at once.
+- **Calls are recorded by name only** and are not yet linked to their definitions.
 - **The repository link is hard-coded.** It will be updated soon!
 
 ---
@@ -115,7 +118,7 @@ GITHUB_TOKEN=your_token_here
 - [x] Fetch repository details
 - [x] List Python files
 - [x] Read file contents
-- [ ] Extract functions and classes
+- [x] Extract functions and classes
 - [ ] Build the code graph
 - [ ] Retrieval and LLM answers
 - [ ] Interactive visual graph
