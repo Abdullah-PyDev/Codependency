@@ -80,7 +80,7 @@ git clone https://github.com/Abdullah-PyDev/Codependency.git
 cd Codependency
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install httpx python-dotenv
+pip install httpx python-dotenv networkx
 python parser.py
 ```
 
