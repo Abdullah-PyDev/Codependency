@@ -3,35 +3,74 @@
 import networkx as nx
 
 from github_client import get_repo_info, get_source_files
-from graph import build_call_graph
+from graph import build_dependency_graph, node_id
+from imports import extract_imports
 from parser import extract_definitions
+from resolver import module_path_from_file, resolve_call
 
 
 def analyze_source_files(source_files: list[dict]) -> dict:
-    """Parse in-memory Python source files and build a call graph.
+    """Parse in-memory Python source files and build a cross-file dependency graph.
 
     Args:
         source_files: List of ``{"path": str, "content": str}`` dictionaries.
 
     Returns:
-        A dictionary containing ``definitions``, ``graph`` (``nx.DiGraph``),
-        and ``syntax_errors`` (list of skipped file paths).
+        A dictionary containing ``definitions``, ``imports``, ``graph``
+        (``nx.DiGraph``), and ``syntax_errors`` (list of skipped file paths).
     """
     all_definitions: list[dict] = []
+    all_imports: list[dict] = []
+    imports_by_file: dict[str, list[dict]] = {}
+    file_by_module: dict[str, str] = {}
     syntax_errors: list[str] = []
+
+    internal_modules = {
+        module_path_from_file(f["path"]).split(".")[0]
+        for f in source_files
+        if f.get("path")
+    }
 
     for file_info in source_files:
         path = file_info["path"]
         try:
             defs = extract_definitions(file_info["content"], path)
+            imps = extract_imports(file_info["content"], path, internal_modules)
         except SyntaxError:
             syntax_errors.append(path)
             continue
         all_definitions.extend(defs)
+        all_imports.extend(imps)
+        imports_by_file[path] = imps
+        file_by_module[module_path_from_file(path)] = path
 
-    graph = build_call_graph(all_definitions)
+    graph = build_dependency_graph(all_definitions, imports=all_imports)
+
+    defs_by_file_and_name: dict[tuple[str, str], list[dict]] = {}
+    for d in all_definitions:
+        defs_by_file_and_name.setdefault((d["file"], d["name"]), []).append(d)
+
+    for d in all_definitions:
+        src = node_id(d)
+        file_imps = imports_by_file.get(d["file"], [])
+        for call_name in d.get("calls", []):
+            res = resolve_call(
+                call_name, d["file"], file_imps, defs_by_file_and_name, file_by_module
+            )
+            if res["status"] == "resolved" and res["target"] is not None:
+                target_nid = node_id(res["target"])
+                if not graph.has_edge(src, target_nid):
+                    graph.add_edge(
+                        src,
+                        target_nid,
+                        relationship="calls",
+                        status="resolved",
+                        confidence=res["confidence"],
+                    )
+
     return {
         "definitions": all_definitions,
+        "imports": all_imports,
         "graph": graph,
         "syntax_errors": syntax_errors,
     }

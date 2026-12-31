@@ -39,3 +39,25 @@ def test_analyze_source_files_and_queries():
     impact = analyze_change_impact(graph, "app.py")
     assert impact["defined_symbols"] == 2
     assert impact["impact_count"] == 0
+
+
+def test_analyze_source_files_resolves_cross_file_calls():
+    files = [
+        {
+            "path": "main.py",
+            "content": "from services.user import get_user\n\ndef run():\n    return get_user()\n",
+        },
+        {
+            "path": "services/user.py",
+            "content": "def get_user():\n    return 'Abdullah'\n",
+        },
+    ]
+
+    result = analyze_source_files(files)
+    graph = result["graph"]
+
+    deps = get_function_dependencies(graph, "run")
+    assert [d["name"] for d in deps] == ["get_user"]
+
+    impact = analyze_change_impact(graph, "services/user.py")
+    assert impact["impact_count"] >= 1
