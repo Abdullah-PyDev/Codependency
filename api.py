@@ -127,7 +127,7 @@ def analyze_change_impact(graph: nx.DiGraph, file_path: str) -> dict:
     impacted: set[tuple[str, str, int]] = set()
     for node in file_nodes:
         impacted.update(nx.ancestors(graph, node))
-    impacted.difference_update(file_nodes)
+    impacted = {n for n in impacted if n[0] != file_path}
     return {
         "file": file_path,
         "defined_symbols": len(file_nodes),
