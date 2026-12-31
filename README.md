@@ -1,125 +1,59 @@
-# Codependency: Graph RAG for Codebases
+# Codependency
 
-A tool that will answer plain-English questions about a codebase, using a graph of how its code is connected. Because your files are a bit too attached to each other.
+A Python codebase intelligence and dependency analysis engine. Codependency fetches Python repositories, parses AST definitions and imports, resolves cross-file calls, builds a NetworkX dependency graph, and answers structural questions about your code.
 
-> **Project status:** early development. It can fetch a GitHub repository's details and read its Python files and extract their functions, classes and calls. See [Roadmap](#roadmap) for what is left.
+## What It Does
 
----
+- **GitHub Source Retrieval (`github_client.py`):** Parses GitHub URLs, fetches repository metadata, and downloads Python files from a single in-memory ZIP with size, file-count, and timeout limits.
+- **AST Symbol & Call Extraction (`parser.py`):** Extracts functions, async functions, and classes with line numbers and scoped direct calls (without leaking nested function/class calls).
+- **Import Analysis (`imports.py`):** Extracts `import`, `from ... import ...`, aliases, relative imports, and internal vs. external classification.
+- **Cross-File Resolution (`resolver.py`):** Resolves same-file, cross-file, aliased, module-qualified, and relative calls without guessing on ambiguous targets.
+- **Dependency Graph (`graph.py`):** Builds a `networkx.DiGraph` with module, function, and class nodes plus `calls`, `imports`, `defines`, and `inherits` edges.
+- **Code Intelligence (`analyzer.py`):** Detects recursive calls, circular dependencies, reverse dependencies, entry points, unused functions, and change impact.
+- **Core API (`api.py`):** Provides `analyze_repository()`, `analyze_source_files()`, `get_function_dependencies()`, `get_function_callers()`, `find_circular_dependencies()`, and `analyze_change_impact()`.
 
-## Table of contents
-
-- [Problem and solution](#problem-and-solution)
-- [What it does](#what-it-does)
-- [How it will work](#how-it-will-work)
-- [Project structure](#project-structure)
-- [Running the project](#running-the-project)
-- [Design decisions](#design-decisions)
-- [Known limitations](#known-limitations)
-- [Roadmap](#roadmap)
-
----
-
-## Problem and solution
-
-**The problem.** Understanding an unfamiliar codebase is slow. Logic is spread across many files, and before changing a function, developers have to find everything that depends on it. Text search finds names, but doesn't show how the pieces connect.
-
-**The solution.** Codependency will turn a repository into an interactive visual graph that shows developers how their code is connected. With it, you will be able to:
-
-- **See the structure:** files, classes and functions, and the links between them.
-- **Trace dependencies:** click a function to see what calls it and what it calls.
-- **Check the impact:** highlight code that may be affected before you change something.
-- **Ask questions:** get plain-English answers that cite files and line numbers.
-
----
-
-## What it does
-
-- **Reads a GitHub link,** with or without `.git` at the end.
-- **Rejects links** that are not GitHub repository links.
-- **Fetches repository details:** name, owner and default branch.
-- **Lists the Python files** without cloning the repository.
-- **Reads all Python files** from a single ZIP download, held in memory.
-- **Extracts functions and classes,** with their file, line number and calls.
-
----
-
-## How it will work
-
-```mermaid
-flowchart LR
-    A[GitHub link] --> B[Fetch files]
-    B --> C[Parse functions and classes]
-    C --> D[(Code graph)]
-    Q([Question]) --> E[Retrieve related code]
-    D --> E
-    E --> F[LLM answer with file and line]
-```
-
-Fetching and parsing are built so far.
-
----
-
-## Project structure
-
-```
-Codependency/
-├── github_client.py   GitHub link parsing, API calls, source file download
-├── parser.py          extracts functions, classes and calls
-├── README.md          this file
-└── .gitignore         keeps .env, caches and the virtual environment out of Git
-```
-
----
-
-## Running the project
-
-**Requirements:** Python 3.9 or newer.
+## Quick Start
 
 ```bash
 git clone https://github.com/Abdullah-PyDev/Codependency.git
 cd Codependency
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install httpx python-dotenv networkx
-python parser.py
+pip install -r requirements.txt -r requirements-dev.txt
 ```
 
-To try another repository, change the link in `main()` in `parser.py`.
+Set `GITHUB_TOKEN` in `.env` for GitHub API access:
 
-**GitHub token (required):** used to authenticate API requests and allow a higher rate limit. Put it in a `.env` file and never commit it:
-
-```
+```env
 GITHUB_TOKEN=your_token_here
 ```
 
----
+## Example Usage
 
-## Design decisions
+```python
+from api import analyze_source_files, get_function_dependencies, analyze_change_impact
 
-| Topic | Decision |
-|---|---|
-| First language | Python only; others later |
-| Getting files | ZIP download read in memory, because one request per file was too slow |
-| Token | Read from `.env`, required |
+files = [
+    {"path": "main.py", "content": "from services.user import get_user\n\ndef run():\n    return get_user()\n"},
+    {"path": "services/user.py", "content": "def get_user():\n    return 'Abdullah'\n"},
+]
 
----
+result = analyze_source_files(files)
+graph = result["graph"]
+print(get_function_dependencies(graph, "run"))
+print(analyze_change_impact(graph, "services/user.py"))
+```
 
-## Known limitations
+## Running Tests
 
-- **Very large repositories** may use a lot of memory, as the whole ZIP is loaded at once.
-- **Calls are recorded by name only** and are not yet linked to their definitions.
-- **The repository link is hard-coded.** It will be updated soon!
+```bash
+py -m pytest -q
+```
 
----
+## Documentation
 
-## Roadmap
-
-- [x] Parse GitHub links
-- [x] Fetch repository details
-- [x] List Python files
-- [x] Read file contents
-- [x] Extract functions and classes
-- [ ] Build the code graph
-- [ ] Retrieval and LLM answers
-- [ ] Interactive visual graph
-- [ ] Web interface
+- [Architecture](docs/architecture.md)
+- [Development Guide](docs/development.md)
+- [Testing Guide](docs/testing.md)
+- [Roadmap](docs/roadmap.md)
+- [Project Progress](PROJECT_PROGRESS.md)
