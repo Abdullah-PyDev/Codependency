@@ -10,6 +10,9 @@ from dotenv import load_dotenv
 load_dotenv()
 
 API_URL = "https://api.github.com/repos"
+DEFAULT_TIMEOUT = 30.0
+MAX_ZIP_BYTES = 50 * 1024 * 1024  # 50 MB
+MAX_PYTHON_FILES = 5000
 
 
 def get_headers(accept="application/vnd.github+json"):
@@ -69,18 +72,30 @@ def get_file_content(repo, path):
     response.raise_for_status()
     return response.text
 
-def get_source_files(repo):
+def get_source_files(
+    repo,
+    max_zip_bytes=MAX_ZIP_BYTES,
+    max_python_files=MAX_PYTHON_FILES,
+):
     url = f"{API_URL}/{repo['full_name']}/zipball/{quote(repo['default_branch'], safe='')}"
 
-    print("Downloading repository...")
-    response = httpx.get(url, headers=get_headers(), follow_redirects=True)
+    response = httpx.get(
+        url,
+        headers=get_headers(),
+        follow_redirects=True,
+        timeout=DEFAULT_TIMEOUT,
+    )
     response.raise_for_status()
+
+    if len(response.content) > max_zip_bytes:
+        raise ValueError(f"Repository ZIP exceeds {max_zip_bytes} bytes limit")
 
     source_files = []
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
-        
         for name in archive.namelist():
             if name.lower().endswith(".py"):
+                if len(source_files) >= max_python_files:
+                    raise ValueError(f"Repository exceeds {max_python_files} Python files limit")
                 code = archive.read(name).decode("utf-8-sig", errors="replace")
                 if code.strip():
                     path = name.split("/", 1)[1]

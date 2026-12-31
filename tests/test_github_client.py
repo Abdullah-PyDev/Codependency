@@ -41,3 +41,22 @@ def test_get_headers_uses_bearer_token(monkeypatch):
     headers = get_headers()
     assert headers["Authorization"] == "Bearer fake-token"
     assert headers["Accept"] == "application/vnd.github+json"
+
+
+def test_get_source_files_rejects_oversized_zip(monkeypatch):
+    import github_client
+
+    class FakeResponse:
+        content = b"x" * 100
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setenv("GITHUB_TOKEN", "fake-token")
+    monkeypatch.setattr(github_client.httpx, "get", lambda *a, **kw: FakeResponse())
+
+    with pytest.raises(ValueError, match="exceeds 50 bytes limit"):
+        github_client.get_source_files(
+            {"full_name": "owner/repo", "default_branch": "main"},
+            max_zip_bytes=50,
+        )
