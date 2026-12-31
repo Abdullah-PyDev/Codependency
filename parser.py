@@ -1,14 +1,43 @@
+"""Parse Python source files into function, class, and call definitions."""
+
 import ast
 from github_client import get_repo_info, get_source_files
-def get_calls(node):
-    calls = set()
 
-    for child in ast.walk(node):
-        if isinstance(child, ast.Call):
-            calls.add(ast.unparse(child.func))
+_SCOPE_BOUNDARY_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def get_calls(node: ast.AST) -> list[str]:
+    """Return sorted call names made directly within ``node``'s scope.
+
+    Traverses the AST of ``node`` without descending into nested function,
+    async function, or class definitions so that calls inside nested scopes
+    do not leak into the enclosing definition.
+    """
+    calls = set()
+    stack = list(ast.iter_child_nodes(node))
+
+    while stack:
+        current = stack.pop()
+        if isinstance(current, _SCOPE_BOUNDARY_NODES):
+            continue
+        if isinstance(current, ast.Call):
+            calls.add(ast.unparse(current.func))
+        stack.extend(ast.iter_child_nodes(current))
 
     return sorted(calls)
-def extract_definitions(code, path):
+
+
+def extract_definitions(code: str, path: str) -> list[dict]:
+    """Extract function and class definitions with their direct calls.
+
+    Args:
+        code: Python source code to parse.
+        path: File path associated with ``code`` for metadata tracking.
+
+    Returns:
+        A list of definition dictionaries containing ``name``, ``type``,
+        ``file``, ``line``, and ``calls``.
+    """
     definitions = []
 
     for node in ast.walk(ast.parse(code)):
