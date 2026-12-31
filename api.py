@@ -119,7 +119,11 @@ def find_circular_dependencies(graph: nx.DiGraph) -> list[list[tuple[str, str, i
 
 def analyze_change_impact(graph: nx.DiGraph, file_path: str) -> dict:
     """Analyze which nodes depend on definitions in ``file_path``."""
-    file_nodes = [n for n in graph.nodes if n[0] == file_path]
+    file_nodes = [
+        n
+        for n, data in graph.nodes(data=True)
+        if n[0] == file_path and data.get("type") != "module"
+    ]
     impacted: set[tuple[str, str, int]] = set()
     for node in file_nodes:
         impacted.update(nx.ancestors(graph, node))
