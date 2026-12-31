@@ -50,6 +50,23 @@ print(analyze_change_impact(graph, "services/user.py"))
 py -m pytest -q
 ```
 
+## Real-World Benchmark (`Textualize/rich`)
+
+Running Codependency's core engine against `https://github.com/Textualize/rich`:
+
+```text
+Repository: Textualize/rich
+Definitions: 2096
+Imports: 1735
+Syntax errors: 0
+Graph nodes: 2508
+Graph edges: 4998
+Recursive calls: 7
+Unused functions: 0
+Circular dependencies: 8
+Impact of rich/console.py: 132 symbols, 472 impacted nodes
+```
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)
