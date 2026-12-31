@@ -107,7 +107,8 @@ def get_function_callers(graph: nx.DiGraph, function_name: str) -> list[dict]:
     callers: list[dict] = []
     for node in _matching_nodes(graph, function_name):
         for src in graph.predecessors(node):
-            callers.append(dict(graph.nodes[src]))
+            if graph.edges[src, node].get("relationship") == "calls":
+                callers.append(dict(graph.nodes[src]))
     return callers
 
 
