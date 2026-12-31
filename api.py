@@ -107,7 +107,8 @@ def get_function_callers(graph: nx.DiGraph, function_name: str) -> list[dict]:
     callers: list[dict] = []
     for node in _matching_nodes(graph, function_name):
         for src in graph.predecessors(node):
-            callers.append(dict(graph.nodes[src]))
+            if graph.edges[src, node].get("relationship") == "calls":
+                callers.append(dict(graph.nodes[src]))
     return callers
 
 
@@ -118,7 +119,11 @@ def find_circular_dependencies(graph: nx.DiGraph) -> list[list[tuple[str, str, i
 
 def analyze_change_impact(graph: nx.DiGraph, file_path: str) -> dict:
     """Analyze which nodes depend on definitions in ``file_path``."""
-    file_nodes = [n for n in graph.nodes if n[0] == file_path]
+    file_nodes = [
+        n
+        for n, data in graph.nodes(data=True)
+        if n[0] == file_path and data.get("type") != "module"
+    ]
     impacted: set[tuple[str, str, int]] = set()
     for node in file_nodes:
         impacted.update(nx.ancestors(graph, node))
